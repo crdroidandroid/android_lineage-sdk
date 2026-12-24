@@ -69,6 +69,7 @@ public class ChargingControlController extends LineageHealthFeature {
     // Internal state
     private float mBatteryPct;
     private boolean mIsPowerConnected;
+    private boolean mIsPlugged;
     private boolean mIsControlCancelledOnce;
 
     // Current selected provider
@@ -148,12 +149,12 @@ public class ChargingControlController extends LineageHealthFeature {
             return false;
         }
 
-        mCurrentProvider = getProviderForMode(mode);
-
-        if (mCurrentProvider == null) {
+        final ChargingControlProvider provider = getProviderForMode(mode);
+        if (provider == null) {
             return false;
         }
 
+        mCurrentProvider = provider;
         putInt(LineageSettings.System.CHARGING_CONTROL_MODE, mode);
         return true;
     }
@@ -238,6 +239,8 @@ public class ChargingControlController extends LineageHealthFeature {
     private void updateBatteryInfo(Intent intent) {
         int battStatus = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         int battPlugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0);
+
+        mIsPlugged = battPlugged != 0;
 
         if (battStatus == BatteryManager.BATTERY_STATUS_FULL) {
             mIsControlCancelledOnce = false;
@@ -435,7 +438,7 @@ public class ChargingControlController extends LineageHealthFeature {
         mCurrentProvider.enable();
 
         if (mode == MODE_LIMIT) {
-            if (mCurrentProvider.update(mBatteryPct, limit) && mIsPowerConnected) {
+            if (mCurrentProvider.update(mBatteryPct, limit) && mIsPlugged) {
                 mChargingNotification.post(limit, mBatteryPct >= limit);
             } else {
                 mChargingNotification.cancel();
@@ -548,6 +551,7 @@ public class ChargingControlController extends LineageHealthFeature {
         pw.println("  mIsEnabled: " + mIsEnabled);
         pw.println("  mBatteryPct: " + mBatteryPct);
         pw.println("  mIsPowerConnected: " + mIsPowerConnected);
+        pw.println("  mIsPlugged: " + mIsPlugged);
         pw.println("  mIsNotificationPosted: " + mChargingNotification.isPosted());
         pw.println("  mIsDoneNotification: " + mChargingNotification.isDoneNotification());
         pw.println("  mIsControlCancelledOnce: " + mIsControlCancelledOnce);

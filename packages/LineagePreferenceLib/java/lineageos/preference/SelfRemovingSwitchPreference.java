@@ -68,7 +68,8 @@ public abstract class SelfRemovingSwitchPreference extends SwitchPreferenceCompa
         if (!restorePersistedValue || !isPersisted()) {
             boolean defValue = defaultValue == null ? false : (boolean) defaultValue;
             checked = getBoolean(getKey(), defValue);
-            if (shouldPersist()) {
+            // Without a declared default, don't override the one used by the setting's reader.
+            if (defaultValue != null && shouldPersist()) {
                 persistBoolean(checked);
             }
         } else {

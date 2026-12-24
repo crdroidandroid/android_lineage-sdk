@@ -371,11 +371,14 @@ public class DisplayHardwareController extends LiveDisplayFeature {
                 if (isScreenOn()) {
                     float[] value = (float[]) animation.getAnimatedValue();
                     try {
-                        mHardware.setDisplayColorCalibration(new int[] {
+                        if (!mHardware.setDisplayColorCalibration(new int[] {
                                 (int) (value[0] * mMaxColor),
                                 (int) (value[1] * mMaxColor),
                                 (int) (value[2] * mMaxColor)
-                        });
+                        })) {
+                            animation.cancel();
+                            return;
+                        }
                         screenRefresh();
                     } catch (RuntimeException e) {
                         Slog.e(TAG, "setDisplayColorCalibration failed, aborting animation", e);

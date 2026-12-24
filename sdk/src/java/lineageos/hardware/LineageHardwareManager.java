@@ -261,23 +261,31 @@ public final class LineageHardwareManager {
     }
 
     private IBinder getAIDLBinder(int feature) {
+        final String name = getAIDLServiceName(feature);
+        if (name == null) {
+            return null;
+        }
         synchronized (mAIDLLock) {
             if (mAIDLMap.containsKey(feature)) {
                 final IBinder cached = mAIDLMap.get(feature);
                 if (cached == null || cached.isBinderAlive()) {
                     return cached;
                 }
-                Log.w(TAG, "HAL binder for feature 0x" + Integer.toHexString(feature)
-                        + " died, re-acquiring");
-                mAIDLMap.remove(feature);
+                // Never wait for a HAL that died, it may be crash looping. Retry on next use.
+                final IBinder restarted = ServiceManager.checkService(name);
+                if (restarted == null || !restarted.isBinderAlive()) {
+                    return null;
+                }
+                mAIDLMap.put(feature, restarted);
+                return restarted;
             }
         }
         // waitForDeclaredService() may block; don't hold the lock while it does.
         IBinder b = null;
         try {
-            b = getAIDLService(feature);
+            b = ServiceManager.waitForDeclaredService(name);
         } catch (RuntimeException e) {
-            logHalError("getAIDLService(0x" + Integer.toHexString(feature) + ")", e);
+            logHalError("waitForDeclaredService(" + name + ")", e);
         }
         synchronized (mAIDLLock) {
             if (!mAIDLMap.containsKey(feature)) {
@@ -298,56 +306,40 @@ public final class LineageHardwareManager {
         return false;
     }
 
-    private IBinder getAIDLService(int feature) {
+    private static String getAIDLServiceName(int feature) {
         switch (feature) {
             case FEATURE_ADAPTIVE_BACKLIGHT:
-                return ServiceManager.waitForDeclaredService(
-                        IAdaptiveBacklight.DESCRIPTOR + "/default");
+                return IAdaptiveBacklight.DESCRIPTOR + "/default";
             case FEATURE_ANTI_FLICKER:
-                return ServiceManager.waitForDeclaredService(
-                        IAntiFlicker.DESCRIPTOR + "/default");
+                return IAntiFlicker.DESCRIPTOR + "/default";
             case FEATURE_AUTO_CONTRAST:
-                return ServiceManager.waitForDeclaredService(
-                        IAutoContrast.DESCRIPTOR + "/default");
+                return IAutoContrast.DESCRIPTOR + "/default";
             case FEATURE_COLOR_BALANCE:
-                return ServiceManager.waitForDeclaredService(
-                        IColorBalance.DESCRIPTOR + "/default");
+                return IColorBalance.DESCRIPTOR + "/default";
             case FEATURE_COLOR_ENHANCEMENT:
-                return ServiceManager.waitForDeclaredService(
-                        IColorEnhancement.DESCRIPTOR + "/default");
+                return IColorEnhancement.DESCRIPTOR + "/default";
             case FEATURE_DISPLAY_COLOR_CALIBRATION:
-                return ServiceManager.waitForDeclaredService(
-                        IDisplayColorCalibration.DESCRIPTOR + "/default");
+                return IDisplayColorCalibration.DESCRIPTOR + "/default";
             case FEATURE_DISPLAY_MODES:
-                return ServiceManager.waitForDeclaredService(
-                        IDisplayModes.DESCRIPTOR + "/default");
+                return IDisplayModes.DESCRIPTOR + "/default";
             case FEATURE_HIGH_TOUCH_POLLING_RATE:
-                return ServiceManager.waitForDeclaredService(
-                        IHighTouchPollingRate.DESCRIPTOR + "/default");
+                return IHighTouchPollingRate.DESCRIPTOR + "/default";
             case FEATURE_HIGH_TOUCH_SENSITIVITY:
-                return ServiceManager.waitForDeclaredService(
-                        IGloveMode.DESCRIPTOR + "/default");
+                return IGloveMode.DESCRIPTOR + "/default";
             case FEATURE_KEY_DISABLE:
-                return ServiceManager.waitForDeclaredService(
-                        IKeyDisabler.DESCRIPTOR + "/default");
+                return IKeyDisabler.DESCRIPTOR + "/default";
             case FEATURE_KEY_SWAP:
-                return ServiceManager.waitForDeclaredService(
-                        IKeySwapper.DESCRIPTOR + "/default");
+                return IKeySwapper.DESCRIPTOR + "/default";
             case FEATURE_PICTURE_ADJUSTMENT:
-                return ServiceManager.waitForDeclaredService(
-                        IPictureAdjustment.DESCRIPTOR + "/default");
+                return IPictureAdjustment.DESCRIPTOR + "/default";
             case FEATURE_READING_ENHANCEMENT:
-                return ServiceManager.waitForDeclaredService(
-                        IReadingEnhancement.DESCRIPTOR + "/default");
+                return IReadingEnhancement.DESCRIPTOR + "/default";
             case FEATURE_SUNLIGHT_ENHANCEMENT:
-                return ServiceManager.waitForDeclaredService(
-                        ISunlightEnhancement.DESCRIPTOR + "/default");
+                return ISunlightEnhancement.DESCRIPTOR + "/default";
             case FEATURE_TOUCH_HOVERING:
-                return ServiceManager.waitForDeclaredService(
-                        IStylusMode.DESCRIPTOR + "/default");
+                return IStylusMode.DESCRIPTOR + "/default";
             case FEATURE_TOUCHSCREEN_GESTURES:
-                return ServiceManager.waitForDeclaredService(
-                        ITouchscreenGesture.DESCRIPTOR + "/default");
+                return ITouchscreenGesture.DESCRIPTOR + "/default";
         }
         return null;
     }

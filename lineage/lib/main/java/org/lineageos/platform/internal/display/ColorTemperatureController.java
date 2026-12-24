@@ -248,7 +248,9 @@ public class ColorTemperatureController extends LiveDisplayFeature {
                 if (isScreenOn()) {
                     int value = (int) animation.getAnimatedValue();
                     try {
-                        mHardware.setColorBalance(value);
+                        if (!mHardware.setColorBalance(value)) {
+                            animation.cancel();
+                        }
                     } catch (RuntimeException e) {
                         Slog.e(TAG, "setColorBalance failed, aborting animation", e);
                         animation.cancel();
